@@ -1,27 +1,13 @@
-# Todoist Scripts
+# todoist-scripts
 
-A collection of Python scripts for extracting Todoist authentication cookies from Microsoft Edge on Windows.
+Here's a fun problem: Chromium-based browsers hold an exclusive lock on their cookie SQLite database. So if Edge is running (it's always running), you can't just open the file and query it. But I needed Todoist session cookies extracted programmatically, so I found three ways in.
 
-If you've ever needed programmatic access to Todoist but the browser has a death grip on its cookie database, these scripts offer three increasingly creative ways to pry it open.
+The **naive way** (`get_todoist_cookies.py`) -- copy the database file with `shutil.copy2`, then query the copy. Works great. Unless Edge is running. Which, again, it always is.
 
-## The Scripts
+The **kernel way** (`read_locked_cookies.py`) -- opens the database using `CreateFileW` with `FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE` flags, which tells Windows "I know someone else has this file, I don't care, let me read it anyway." Bypasses the lock at the Win32 API level. This one actually works.
 
-| Script | Strategy | How It Works |
-|--------|----------|-------------|
-| `get_todoist_cookies.py` | File copy | Copies Edge's SQLite cookie database with `shutil.copy2`, then queries for all `%todoist%` cookies |
-| `read_locked_cookies.py` | Win32 API | Uses `CreateFileW` with `FILE_SHARE_READ + WRITE + DELETE` flags to read the database while Edge still has it locked |
-| `copy_cookies_win32.py` | Multi-fallback | Tries `CopyFileW`, then `cmd /c copy`, then `xcopy` until something works |
+The **stubborn way** (`copy_cookies_win32.py`) -- tries `CopyFileW`. If that fails, tries `cmd /c copy`. If *that* fails, tries `xcopy`. Something will eventually stick.
 
-## Why Three Approaches
+There are also PowerShell variants for when you need cookies from a `.ps1` context instead of Python.
 
-Chromium-based browsers hold an exclusive lock on their cookie SQLite database while running. The naive approach (just copy the file) fails if Edge is open. The Win32 API approach bypasses this by requesting shared access at the kernel level. The multi-fallback script is the pragmatic option: try everything until something sticks.
-
-## Tech
-
-Python, sqlite3, ctypes (Windows kernel32.dll interop)
-
-## Requirements
-
-- Windows (these use Win32-specific APIs)
-- Microsoft Edge (Chromium-based)
-- Python 3.x
+All of them filter for `todoist.com` cookies specifically. All of them exist because browser automation without cookies is just opening a login page and staring at it.
